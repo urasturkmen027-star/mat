@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riemann Avcısı</title>
+<meta name="claude:search" content="Tarayıcıda çalışan bir Riemann hipotezi doğrulayıcısı. Zeta fonksiyonunun sıfırlarını kritik doğru üzerinde sırayla bulur ve sayar, olması gerekenden az sıfır çıkarsa uyarır. Riemann-Siegel Z(t) dalgasını büyük bir grafikte çizer, sıfırları sarı noktalarla işaretler; istediğin yüksekliği inceleyebilirsin. Beyaz zemin, siyah çizgiler ve tek sarı vurgu ile mimari bir çizim gibi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday science tool, quiet and exact
+   IDEA an architect's drawing: one exact line (the critical line) and every zero pinned on it
+   PICTURE the live Z(t) wave of the latest verified stretch, zeros as yellow pins on the axis
+   COLOUR white ground, black ink, concrete planes, safety yellow only on the zeros; night graphite
+   TYPE Hanken Grotesk 700 for readouts, 400 for text
+   LAYOUT title and controls across the top, readout row, full-width drawing; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#121212,#ededeb);--mute:light-dark(#5d5d5a,#a3a39f);--line:light-dark(#d8d8d4,#34342f);--panel:light-dark(#f1f1ee,#232321);--acc:#ffe600;--ok:light-dark(#1d7a46,#5fd08f);--warn:#d93a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 12px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;border-top:6px solid var(--ink);padding-top:20px}
+.sub{color:var(--mute);margin-top:8px;max-width:62ch}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 20px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}
+button.chip{min-height:40px;padding:0 14px;font-size:15px}
+button:hover{filter:brightness(1.1)}button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:24px}
+.read div{background:var(--panel);padding:14px 16px}
+.read b{display:block;font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.15}
+.read span{color:var(--mute);font-size:14px}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.on .dot{background:var(--ok);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.on .dot{animation:none}}
+.chartbox{margin-top:24px;border:1px solid var(--line);padding:16px}
+.cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--mute)}
+.cap strong{color:var(--ink);font-weight:500}
+.fig{position:relative;min-height:340px;height:44vh;max-height:500px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,48px)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:500;margin-bottom:6px}
+input{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:4px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1 1 12em}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.alarm{display:none;background:var(--warn);color:#fff;padding:20px;border-radius:4px;margin-top:24px}
+.alarm.show{display:block}.alarm h2{margin:0 0 8px}.alarm p{max-width:none}.alarm a{color:#fff}
+ul.log{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+ul.log li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;overflow-wrap:anywhere}
+ul.log li small{color:var(--mute);display:block}
+.empty{color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.zl{columns:2 10em;gap:24px;font-variant-numeric:tabular-nums;font-size:15px;margin:12px 0 0;padding-left:1.6em}
+.res{margin-top:12px}
+.formula{font-size:20px;margin:4px 0 14px;overflow-x:auto;white-space:nowrap}
+.foot{border-top:1px solid var(--line);padding-block:20px;font-weight:500;color:var(--mute)}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Riemann Avcısı</h1>
+      <p class="sub">Zeta fonksiyonunun sıfırlarını sırayla bulur ve sayar. Hepsi kritik doğru üzerinde olmalı; eksik çıkan olursa sayfa uyarır. Sayfa açık kaldığı sürece bilgisayarında çalışır.</p>
+    </div>
+    <div class="btns">
+      <button class="go" id="startBtn">Aramayı başlat</button>
+      <button id="resetBtn">Sıfırla</button>
+    </div>
+  </div>
+
+  <div class="alarm" id="alarm" role="alert">
+    <h2 id="alarmTitle">Eksik sıfır bulundu</h2>
+    <p id="alarmText"></p>
+    <p id="alarmMail"></p>
+  </div>
+
+  <div class="read">
+    <div><span class="status" id="status"><i class="dot"></i><span id="statusTxt">Beklemede</span></span><b id="rZeros">0</b><span>sıfır kritik doğruda doğrulandı</span></div>
+    <div><b id="rHeight">–</b><span>yüksekliğe kadar (t)</span></div>
+    <div><b id="rSpeed">–</b><span>sıfır / saniye (<span id="rCores">?</span> çekirdek)</span></div>
+    <div><b id="rBad">–</b><span>Gram kuralının bozulduğu nokta</span></div>
+  </div>
+
+  <div class="chartbox">
+    <div class="cap"><span id="cLab">İlk sıfırlar</span><strong id="cInfo"></strong></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Riemann-Siegel Z(t) fonksiyonu ve sıfırları"></svg></div>
+    <p class="note" style="margin:8px 0 0">Çizgi Z(t), yani zeta fonksiyonunun kritik doğru üzerindeki değeri. Çizginin yatay ekseni kestiği her yer (sarı nokta) kritik doğru üzerinde bir sıfır.</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Bulgular</h2>
+    <ul class="log" id="log"><li class="empty">Henüz eksik sıfır yok. Beklenen de bu.</li></ul>
+    <div style="margin-top:20px">
+      <label for="mail">Bildirim adresi</label>
+      <input id="mail" type="email" placeholder="ornek@gmail.com" autocomplete="email">
+      <p class="note" style="margin-top:6px">Bir web sayfası kendi başına e-posta gönderemez. Bir bulgu olursa sayfa büyük bir uyarı gösterir ve bu adrese hazır bir e-posta bağlantısı açar.</p>
+    </div>
+    <h2 style="margin-top:28px">Hipotez ne diyor?</h2>
+    <div class="formula">ζ(s) = 1 + 1/2<sup>s</sup> + 1/3<sup>s</sup> + 1/4<sup>s</sup> + …</div>
+    <p>Bu fonksiyonun "aşikâr olmayan" sıfırları sonsuz tane. Riemann 1859'da hepsinin reel kısmının tam ½ olduğunu, yani hepsinin tek bir doğru üzerinde (kritik doğru) durduğunu tahmin etti. Cevap asal sayıların nasıl dağıldığını belirliyor.</p>
+    <p>İlk 3 trilyon sıfırın kritik doğru üzerinde olduğu kanıtlandı (Platt ve Trudgian, 2021). Hepsi için kanıt yok.</p>
+  </div>
+  <div>
+    <h2>Bir yüksekliği incele</h2>
+    <div class="row">
+      <div><label for="tIn">Yükseklik t</label><input id="tIn" inputmode="decimal" value="7005"></div>
+      <button id="tBtn">Sıfırları göster</button>
+    </div>
+    <div class="chips">
+      <button class="chip" data-t="10">İlk sıfırlar</button>
+      <button class="chip" data-t="7004.9">Lehmer çifti</button>
+      <button class="chip" data-t="1000000">t = 1 milyon</button>
+    </div>
+    <div class="res" id="tRes"></div>
+    <h2 style="margin-top:28px">Nasıl çalışıyor?</h2>
+    <p>Kritik doğru üzerinde zeta, Z(t) adlı gerçek değerli bir fonksiyona dönüşüyor. Z(t)'nin işaret değiştirdiği her yerde kesin olarak kritik doğru üzerinde bir sıfır var. Sayfa bu işaret değişimlerini sayıyor (Riemann-Siegel formülü).</p>
+    <p>Ayrıca belli bir yüksekliğin altında toplam kaç sıfır olması gerektiği biliniyor. Sayfa iki sayıyı Gram blokları yöntemiyle karşılaştırıyor. Kritik doğruda bulunan sıfır olması gerekenden azsa, eksik sıfırlar kritik doğrunun dışında olabilir. Bu Riemann hipotezini çürütürdü.</p>
+    <p class="note">Bu sayfa standart tarayıcı hassasiyetiyle çalışan, basitleştirilmiş bir doğrulayıcı. Eksik sıfır uyarısı büyük ihtimalle birbirine çok yakın iki sıfırdan kaynaklanır ve yüksek hassasiyetle tekrar kontrol edilmelidir. Sayfa 3 trilyonluk sınıra ulaşamaz; zaten doğrulanmış bölgeyi kendin yeniden doğrulamanı sağlar.</p>
+  </div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">Uras Ali Türkmen yapımıdır</div></footer>
+
+<script>
+{
+const K={"c0":[0.6426672862397674,0.0,0.27197299999785535,0.0,0.010738605819340228,0.0,-0.00137438152963373,0.0,-0.00012468221880295406,0.0,-5.764599706469379e-07,0.0,2.728067428843021e-07,0.0,8.077953209454469e-09,0.0,-2.0884618118273233e-10,0.0,-1.3115536283836095e-11,0.0,-1.3967664994735434e-14,0.0,1.0258427094743038e-14],"d2":[5.004534500102015,0.0,0.7666002811684078,0.0,-0.8513978761443484,0.0,-0.11170760947673569,0.0,0.0002743759440554405,0.0,0.0006172982812123677,0.0,2.1856033843334655e-05,0.0,-9.228100808499506e-07,0.0,-6.416874806517194e-08,0.0,5.951525032599054e-11,0.0,7.583029308434054e-11],"d3":[0.0,-10.136081119134102,0.0,-16.268883368481365,0.0,-2.64651735017179,0.0,0.03446527726986657,0.0,0.02568524706009247,0.0,0.0009933158115977654,0.0,-5.577381288229801e-05,0.0,-4.096448354700786e-06,0.0,1.0351521470218562e-08,0.0,6.0664234467472434e-09],"d6":[-8576.445826235067,0.0,-6324.317622944727,0.0,2523.6422513593243,0.0,950.2134625939397,0.0,44.54632815977324,0.0,-7.937965722619172,0.0,-0.6980135595445826,0.0,0.008722434349879104,0.0,0.0022572918988408622]};
+const TWO_PI=2*Math.PI;
+function cheb(c,z){let b1=0,b2=0;for(let i=c.length-1;i>=1;i--){const t=2*z*b1-b2+c[i];b2=b1;b1=t}return z*b1-b2+c[0]}
+function theta(t){return t/2*Math.log(t/TWO_PI)-t/2-Math.PI/8+1/(48*t)+7/(5760*t*t*t)}
+function Z(t){const a=Math.sqrt(t/TWO_PI),N=Math.floor(a),p=a-N,th=theta(t);let s=0;
+  for(let n=1;n<=N;n++)s+=Math.cos(th-t*Math.log(n))/Math.sqrt(n);
+  const z=2*p-1,pi2=Math.PI*Math.PI;
+  const c0=cheb(K.c0,z),c1=-cheb(K.d3,z)/(96*pi2),c2=cheb(K.d6,z)/(18432*pi2*pi2)+cheb(K.d2,z)/(64*pi2);
+  const R=(c0+c1/a+c2/(a*a))/Math.sqrt(a);
+  return 2*s+((N-1)%2?-R:R)}
+function gram(n,g){for(let i=0;i<60;i++){const d=(theta(g)-n*Math.PI)/(0.5*Math.log(g/TWO_PI));g-=d;if(Math.abs(d)<1e-11*g)break}return g}
+function gramStart(n){if(n<1)return gram(n,10);let t=Math.max(20,TWO_PI*n/Math.log(n+2));for(let i=0;i<30;i++)t=gram(n,t);return t}
+function countChanges(pts,m){let c=0;for(let i=0;i+1<pts.length;i++){const x0=pts[i][0],x1=pts[i+1][0];let pf=pts[i][1];for(let j=1;j<=m;j++){const f=j===m?pts[i+1][1]:Z(x0+(x1-x0)*j/m);if((f<0)!==(pf<0))c++;pf=f}}return c}
+function verify(a,b){
+  const good=(n,z)=>((n&1)?z<0:z>0);
+  let n=a,g=gramStart(n),z=Z(g);
+  while(!good(n,z)){n++;g=gram(n,g+Math.PI/(0.5*Math.log(g/TWO_PI)));z=Z(g)}
+  const s0=n;let zeros=0,bad=0,longest=1;const anom=[];let pts=[[g,z]];
+  for(;;){n++;g=gram(n,g+Math.PI/(0.5*Math.log(g/TWO_PI)));z=Z(g);pts.push([g,z]);
+    if(!good(n,z)){bad++;continue}
+    const exp=pts.length-1;if(exp>longest)longest=exp;
+    let cnt=countChanges(pts,1);
+    for(let m=4;cnt<exp&&m<=1024;m*=4)cnt=countChanges(pts,m);
+    if(cnt!==exp)anom.push({t0:pts[0][0],t1:g,exp,cnt});
+    zeros+=Math.min(cnt,exp);
+    if(n>=b)break;pts=[[g,z]]}
+  return {s0,e:n,zeros,bad,longest,anom,t:g}}
+
+const WORKER_SRC='const K='+JSON.stringify(K)+';const TWO_PI=2*Math.PI;'+[cheb,theta,Z,gram,gramStart,countChanges,verify].map(f=>f.toString()).join('\n')+
+  '\nonmessage=e=>{const r=verify(e.data.a,e.data.b);r.id=e.data.id;postMessage(r)};';
+
+const $=id=>document.getElementById(id);
+const CH=4000, KEY='riemann-avcisi-v1';
+const cores=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1));
+$('rCores').textContent=cores;
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}};
+const fresh=()=>({chunk:0,zeros:0,height:0,bad:0,longest:0,finds:[],mail:''});
+let S=Object.assign(fresh(),store.get());
+let nextChunk=S.chunk,pend=new Map(),done=new Map(),workers=[],running=false,idSeq=0,rateT=0,rateZ=0,speed=0;
+const nf=(x,d=0)=>Number(x).toLocaleString('tr-TR',{maximumFractionDigits:d,minimumFractionDigits:d});
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function save(){store.set(S)}
+
+function paint(){
+  $('rZeros').textContent=nf(S.zeros);
+  $('rHeight').textContent=S.height?nf(S.height,2):'–';
+  $('rSpeed').textContent=running&&speed?nf(speed):'–';
+  $('rBad').textContent=S.zeros?nf(S.bad):'–';
+  $('status').classList.toggle('on',running);
+  $('statusTxt').textContent=running?'Çalışıyor':'Beklemede';
+  $('startBtn').textContent=running?'Durdur':(S.chunk>0?'Devam et':'Aramayı başlat');
+  $('log').innerHTML=S.finds.length?S.finds.map(f=>`<li><b>${esc(f.title)}</b><small>${esc(f.time)}</small>${esc(f.text)}</li>`).join(''):'<li class="empty">Henüz eksik sıfır yok. Beklenen de bu.</li>';
+}
+function dispatch(w){if(!running)return;const id=++idSeq,k=nextChunk++;pend.set(id,k);
+  w.postMessage({id,a:k===0?-1:k*CH-1,b:(k+1)*CH-1})}
+function onMsg(w,e){const r=e.data,k=pend.get(r.id);pend.delete(r.id);done.set(k,r);
+  for(const a of r.anom)report(a);
+  while(done.has(S.chunk)){const d=done.get(S.chunk);done.delete(S.chunk);
+    S.chunk++;S.zeros+=d.zeros;S.bad+=d.bad;S.height=d.t;rateZ+=d.zeros;if(d.longest>S.longest)S.longest=d.longest;}
+  dispatch(w)}
+function start(){running=true;nextChunk=S.chunk;pend.clear();done.clear();
+  const url=URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'}));
+  for(let i=0;i<cores;i++){const w=new Worker(url);w.onmessage=e=>onMsg(w,e);workers.push(w);dispatch(w)}
+  rateT=performance.now();rateZ=0;paint()}
+function stop(){running=false;workers.forEach(w=>w.terminate());workers=[];pend.clear();done.clear();save();paint()}
+let lastDraw=0;
+setInterval(()=>{if(!running)return;const now=performance.now();speed=rateZ/((now-rateT)/1000);if(now-rateT>15000){rateT=now;rateZ=0}
+  save();paint();if(now-lastDraw>2500&&S.height){lastDraw=now;show(S.height-spacing(S.height)*14,S.height,'Son doğrulanan bölge')}},1000);
+
+function report(a){
+  const title='Eksik sıfır: inceleme gerekli';
+  const text=`t = ${a.t0.toFixed(4)} ile ${a.t1.toFixed(4)} arasında ${a.exp} sıfır olması gerekirken kritik doğru üzerinde ${a.cnt} sıfır bulundu. Büyük ihtimalle birbirine çok yakın iki sıfır; yüksek hassasiyetli bir programla tekrar kontrol edilmeli. Doğrulanırsa Riemann hipotezi yanlış demektir.`;
+  S.finds.unshift({title,text,time:new Date().toLocaleString('tr-TR')});save();paint();
+  $('alarmTitle').textContent=title;$('alarmText').textContent=text;
+  const m=S.mail;
+  $('alarmMail').innerHTML=m?`E-posta ile bildir: <a href="mailto:${encodeURIComponent(m)}?subject=${encodeURIComponent('Riemann: '+title)}&body=${encodeURIComponent(text)}">${esc(m)} adresine gönder</a>. Bağlantı açılmazsa metni kopyalayıp kendine gönder.`:'Bildirim adresi girersen buraya hazır bir e-posta bağlantısı gelir.';
+  $('alarm').classList.add('show');
+}
+
+const spacing=t=>TWO_PI/Math.log(Math.max(t,20)/TWO_PI);
+function zerosIn(lo,hi){const out=[],st=spacing(hi)/24;let x=lo,f=Z(x);
+  for(let y=lo+st;y<=hi+1e-9;y+=st){const g=Z(y);if((f<0)!==(g<0)){let a=x,b=y,fa=f;for(let i=0;i<55;i++){const m=(a+b)/2,fm=Z(m);if((fm<0)===(fa<0)){a=m;fa=fm}else b=m}out.push((a+b)/2)}x=y;f=g}return out}
+let cur=null;
+function show(lo,hi,label){lo=Math.max(lo,1);const n=400,xs=[],ys=[];
+  for(let i=0;i<=n;i++){const t=lo+(hi-lo)*i/n;xs.push(t);ys.push(Z(t))}
+  cur={lo,hi,xs,ys,zs:zerosIn(lo,hi)};
+  $('cLab').textContent=label;
+  $('cInfo').textContent=`t = ${nf(lo,2)} – ${nf(hi,2)} arasında ${cur.zs.length} sıfır`;
+  draw();return cur}
+const svg=$('chart');
+function draw(){if(!cur)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const ml=W<520?34:44,mr=16,mt=16,mb=30,{lo,hi,xs,ys,zs}=cur;
+  const A=Math.max(1,...ys.map(Math.abs))*1.1;
+  const X=t=>ml+(W-ml-mr)*(t-lo)/(hi-lo),Y=v=>mt+(H-mt-mb)*(0.5-v/(2*A));
+  let d='';ys.forEach((v,i)=>d+=(i?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(v).toFixed(1));
+  let g='';const step=A>8?Math.ceil(A/3/5)*5:A>3?2:1;
+  for(let v=-Math.floor(A/step)*step;v<=A;v+=step)g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v?'':'stroke-width="2" style="stroke:var(--ink)"'}/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const tk=W<520?3:6;for(let i=0;i<=tk;i++){const t=lo+(hi-lo)*i/tk;g+=`<text x="${X(t)}" y="${H-8}" text-anchor="${i===0?'start':i===tk?'end':'middle'}">${nf(t,hi-lo<20?1:0)}</text>`}
+  const pins=zs.map(t=>`<circle cx="${X(t).toFixed(1)}" cy="${Y(0)}" r="6" fill="var(--acc)" stroke="#121212" stroke-width="1.5"/>`).join('');
+  svg.innerHTML=g+`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`+pins}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function inspect(t){if(!(t>=1&&t<=1e10)){$('tRes').textContent='1 ile 10 milyar arasında bir sayı gir.';return}
+  const w=spacing(t)*12,c=show(t,t+w,`t = ${nf(t,2)} civarı`);
+  $('tRes').innerHTML=c.zs.length?`<ol class="zl">${c.zs.map(z=>`<li>${esc(z.toFixed(9))}</li>`).join('')}</ol>`:'Bu aralıkta sıfır bulunamadı.'}
+$('tBtn').addEventListener('click',()=>inspect(parseFloat($('tIn').value.replace(/\s/g,'').replace(',','.'))));
+$('tIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('tBtn').click()});
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{$('tIn').value=b.dataset.t;inspect(parseFloat(b.dataset.t))}));
+$('startBtn').addEventListener('click',()=>running?stop():start());
+$('resetBtn').addEventListener('click',()=>{if(running)stop();const m=S.mail;S=fresh();S.mail=m;save();$('alarm').classList.remove('show');show(10,50,'İlk sıfırlar');paint()});
+$('mail').value=S.mail||'';
+$('mail').addEventListener('input',e=>{S.mail=e.target.value.trim();save()});
+
+if(S.height)show(S.height-spacing(S.height)*14,S.height,'Son doğrulanan bölge');else show(10,50,'İlk sıfırlar');
+paint();
+}
+</script>
+</body>
+</html>
