@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collatz Avcısı</title>
+<meta name="claude:search" content="Tarayıcıda çalışan bir Collatz sanısı arayıcısı. 2^71'den başlayarak sayıları sırayla dener, en inatçı sayının yolunu büyük bir grafik olarak çizer ve 1'e ulaşmayan bir sayı bulursa ekranda uyarır. Ayrıca herhangi bir sayının 3n+1 yolunu çizdirebilirsin. Ölçü aleti görünümünde, alüminyum zemin üzerinde turuncu ibreli bir sayaç gibi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday science tool, calm and exact
+   IDEA a precision instrument: a counter that never stops, a needle that marks the hardest number
+   PICTURE the live path of the most stubborn number found so far, drawn large on a log scale
+   COLOUR aluminium ground, black ink, one orange pointer; night is graphite
+   TYPE Geist 500/700 for readouts, Geist 400 for text
+   LAYOUT title and controls across the top, big readout row, full-width chart; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#ececea);--mute:light-dark(#5b5e63,#9a9da3);--line:light-dark(#c9cbcf,#2c2e32);--panel:light-dark(#f6f6f7,#1c1d20);--acc:#ff4f00;--ok:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 12px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;border-top:6px solid var(--ink);padding-top:20px}
+.sub{color:var(--mute);margin-top:8px;max-width:60ch}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 20px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:24px}
+.read div{background:var(--panel);padding:14px 16px}
+.read b{display:block;font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.15}
+.read span{color:var(--mute);font-size:14px}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.on .dot{background:var(--ok);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.on .dot{animation:none}}
+.chartbox{margin-top:24px;background:var(--panel);border:1px solid var(--line);padding:16px}
+.chartbox .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--mute)}
+.chartbox .cap strong{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.fig{position:relative;min-height:360px;height:46vh;max-height:520px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,48px)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:500;margin-bottom:6px}
+input{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:6px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1 1 14em}
+.alarm{display:none;background:var(--acc);color:#fff;padding:20px;border-radius:6px;margin-top:24px}
+.alarm.show{display:block}.alarm h2{margin:0 0 8px}.alarm p{max-width:none}
+.alarm code{background:rgba(0,0,0,.18);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+.alarm a{color:#fff}
+ul.log{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+ul.log li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;overflow-wrap:anywhere}
+ul.log li small{color:var(--mute);display:block}
+.empty{color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.res{margin-top:12px;font-variant-numeric:tabular-nums}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Collatz Avcısı</h1>
+      <p class="sub">2⁷¹'in altındaki her sayı daha önce denendi. Bu sayfa oradan devam ediyor ve 1'e ulaşmayan bir sayı arıyor. Sayfa açık kaldığı sürece bilgisayarında çalışır.</p>
+    </div>
+    <div class="btns">
+      <button class="go" id="startBtn">Aramayı başlat</button>
+      <button id="resetBtn" title="İlerlemeyi sıfırla">Sıfırla</button>
+    </div>
+  </div>
+
+  <div class="alarm" id="alarm" role="alert">
+    <h2 id="alarmTitle">Sıra dışı sayı bulundu</h2>
+    <p id="alarmText"></p>
+    <p id="alarmMail"></p>
+  </div>
+
+  <div class="read">
+    <div><span class="status" id="status"><i class="dot"></i><span id="statusTxt">Beklemede</span></span><b id="rFront">2⁷¹ + 0</b><span>sayısına kadar denendi</span></div>
+    <div><b id="rCount">0</b><span>bu cihazda denenen sayı</span></div>
+    <div><b id="rSpeed">–</b><span>sayı / saniye (<span id="rCores">?</span> çekirdek)</span></div>
+    <div><b id="rRec">–</b><span>en inatçı sayının adımı</span></div>
+  </div>
+
+  <div class="chartbox">
+    <div class="cap"><span><span id="cLab">En inatçı sayının yolu</span>: <strong id="cNum">2⁷¹ + 27</strong></span><span id="cInfo"></span></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Sayının Collatz yolu, logaritmik ölçek"></svg></div>
+    <p class="note" style="margin:8px 0 0">Dikey eksen sayının büyüklüğünü (kaç ikilik basamak) gösterir. Turuncu çizgi başlangıç sayısı: yol bu çizginin altına indiği anda sayının 1'e ulaşacağı kesinleşir.</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Bulgular</h2>
+    <ul class="log" id="log"><li class="empty">Henüz sıra dışı bir sayı yok. Beklenen de bu.</li></ul>
+    <div style="margin-top:20px">
+      <label for="mail">Bildirim adresi</label>
+      <input id="mail" type="email" placeholder="ornek@gmail.com" autocomplete="email">
+      <p class="note" style="margin-top:6px">Bir web sayfası kendi başına e-posta gönderemez. Bir bulgu olursa sayfa büyük turuncu bir uyarı gösterir ve bu adrese hazır bir e-posta bağlantısı açar; göndermek için bir tık yeterli.</p>
+    </div>
+  </div>
+  <div>
+    <h2>Bir sayı dene</h2>
+    <div class="row">
+      <div><label for="tryIn">Sayı (istediğin kadar büyük)</label><input id="tryIn" inputmode="numeric" value="27"></div>
+      <button id="tryBtn">Yolunu çiz</button>
+    </div>
+    <div class="res" id="tryRes"></div>
+    <h2 style="margin-top:28px">Nasıl çalışıyor?</h2>
+    <p>Sayılar sırayla deneniyor. Bir sayının yolu kendisinin altına inince, oradan 1'e ulaşacağı kesinleşiyor (altındaki her sayı zaten denendi).</p>
+    <p>Çift sayılar, 4k+1 biçimindekiler ve daha birçok sayı grubunun hemen küçüldüğü kanıtlı. Bu yüzden sayıların yalnızca %3,2'si gerçekten deneniyor.</p>
+    <p>Bir sayı 100.000 adımda kendisinin altına inmezse sayfa döngü arar ve sonucu Bulgular'a yazar.</p>
+    <p class="note">Bu sayfa Collatz'ı kanıtlayamaz, yalnızca aykırı bir sayı bulursa çürütebilir. Matematikçilerin çoğu böyle bir sayı olmadığını düşünüyor.</p>
+  </div>
+</div></section>
+
+<script>
+{
+const WORKER_SRC = `
+const K=16, B=1n<<16n, LIM=100000;
+const R=[];
+for(let r=0;r<(1<<K);r++){let x=r,t=0,d=false;for(let j=1;j<=K;j++){if(x&1){x=(3*x+1)/2;t++}else x/=2;if(3**t<2**j){d=true;break}}if(!d)R.push(BigInt(r))}
+function next(x){return (x&1n)?(3n*x+1n)>>1n:x>>1n}
+function brent(n,lim){let pow=1,lam=1,tort=n,hare=next(n),s=1;while(tort!==hare){if(hare===1n)return{k:'bir',s};if(pow===lam){tort=hare;pow*=2;lam=0}hare=next(hare);lam++;s++;if(s>lim)return{k:'bilinmiyor',s}}if(hare<=2n)return{k:'bir',s};let m=hare,x=next(hare);while(x!==hare){if(x<m)m=x;x=next(x)}return{k:'dongu',len:lam,min:m.toString()}}
+onmessage=e=>{const d=e.data;const base=BigInt(d.base);let best=0,bestN=0n;
+ for(let i=0;i<d.count;i++){const bb=base+BigInt(i)*B;
+  for(const r of R){const n=bb+r;let x=n,s=0;
+   while(x>=n){if(x&1n){x=(3n*x+1n)>>1n;s+=2}else{x>>=1n;s++}if(s>LIM)break}
+   if(s>best){best=s;bestN=n}
+   if(s>LIM){postMessage({t:'anomali',n:n.toString(),res:brent(n,5000000)})}
+  }}
+ postMessage({t:'bitti',id:d.id,best,bestN:bestN.toString(),count:d.count});
+};`;
+
+const $=id=>document.getElementById(id);
+const START=1n<<71n, BLOCK=1n<<16n, CHUNK=16;
+const KEY='collatz-avcisi-v1';
+const cores=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1));
+$('rCores').textContent=cores;
+
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}};
+let S=Object.assign({front:'0',tested:'0',rec:0,recN:'',finds:[],mail:''},store.get());
+let front=BigInt(S.front), tested=BigInt(S.tested);
+let nextBlock=front, pend=new Map(), done=new Set(), workers=[], running=false, idSeq=0;
+let rateT=performance.now(), rateN=0n, speed=0;
+
+const fmt=n=>BigInt(n).toLocaleString('tr-TR');
+function rel(n){const d=BigInt(n)-START;return d>=0n?'2⁷¹ + '+fmt(d):fmt(n)}
+function save(){S.front=front.toString();S.tested=tested.toString();store.set(S)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function paint(){
+  $('rFront').textContent=rel(START+front*BLOCK);
+  $('rCount').textContent=fmt(tested);
+  $('rSpeed').textContent=running&&speed?Math.round(speed).toLocaleString('tr-TR'):'–';
+  $('rRec').textContent=S.rec?S.rec.toLocaleString('tr-TR'):'–';
+  $('status').classList.toggle('on',running);
+  $('statusTxt').textContent=running?'Çalışıyor':'Beklemede';
+  $('startBtn').textContent=running?'Durdur':(front>0n?'Devam et':'Aramayı başlat');
+  const L=$('log');
+  L.innerHTML=S.finds.length?S.finds.map(f=>`<li><b>${esc(f.title)}</b><small>${esc(f.time)}</small>${esc(f.text)}</li>`).join(''):'<li class="empty">Henüz sıra dışı bir sayı yok. Beklenen de bu.</li>';
+}
+
+function dispatch(w){
+  if(!running)return;
+  const id=++idSeq, blk=nextBlock;
+  nextBlock+=BigInt(CHUNK);
+  pend.set(id,blk);w.busy=id;
+  w.postMessage({id,base:(START+blk*BLOCK).toString(),count:CHUNK});
+}
+function onMsg(w,e){
+  const d=e.data;
+  if(d.t==='anomali'){report(d.n,d.res);return}
+  const blk=pend.get(d.id);pend.delete(d.id);done.add(blk.toString());
+  while(done.has(front.toString())){done.delete(front.toString());front+=BigInt(CHUNK)}
+  const c=BigInt(d.count)*BLOCK;tested+=c;rateN+=c;
+  if(d.best>S.rec){S.rec=d.best;S.recN=d.bestN;drawPath(BigInt(d.bestN),true)}
+  w.busy=0;dispatch(w);
+}
+function start(){
+  running=true;nextBlock=front;pend.clear();done.clear();
+  const url=URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'}));
+  for(let i=0;i<cores;i++){const w=new Worker(url);w.onmessage=e=>onMsg(w,e);workers.push(w);dispatch(w)}
+  rateT=performance.now();rateN=0n;paint();
+}
+function stop(){running=false;workers.forEach(w=>w.terminate());workers=[];pend.clear();done.clear();save();paint()}
+
+setInterval(()=>{if(!running)return;const now=performance.now();speed=Number(rateN)/((now-rateT)/1000);if(now-rateT>15000){rateT=now;rateN=0n}save();paint()},1000);
+
+function report(n,res){
+  let title,text;
+  if(res.k==='dongu'){title="1'e ulaşmayan sayı: döngü bulundu!";text=`Sayı ${n} bir döngüye giriyor (uzunluk ${res.len}, döngüdeki en küçük sayı ${res.min}). Gerçekse Collatz sanısı yanlış demektir. Bağımsız bir programla doğrulat.`}
+  else if(res.k==='bilinmiyor'){title='Sıra dışı sayı: inceleme gerekli';text=`Sayı ${n}, ${res.s.toLocaleString('tr-TR')} adım boyunca ne 1'e ulaştı ne de döngüye girdi. Kanıt değil, ama bilinen her sayıdan çok daha uzun sürdü.`}
+  else{title="Rekor adayı (1'e ulaştı)";text=`Sayı ${n} kendisinin altına 100.000 adımda inmedi, ama sonunda 1'e ulaştı (${res.s.toLocaleString('tr-TR')} adım). Collatz'a aykırı değil.`}
+  S.finds.unshift({title,text,time:new Date().toLocaleString('tr-TR')});save();paint();
+  $('alarmTitle').textContent=title;$('alarmText').textContent=text;
+  const m=S.mail;
+  $('alarmMail').innerHTML=m?`E-posta ile bildir: <a href="mailto:${encodeURIComponent(m)}?subject=${encodeURIComponent('Collatz: '+title)}&body=${encodeURIComponent(text)}">${esc(m)} adresine gönder</a>. Bağlantı açılmazsa yukarıdaki metni kopyalayıp kendine gönder.`:'Bildirim adresi girersen buraya hazır bir e-posta bağlantısı gelir.';
+  $('alarm').classList.add('show');
+  try{document.title='⚠ Bulgu! Collatz Avcısı'}catch(e){}
+}
+
+const lg2=x=>{const s=x.toString(2).length;if(s<=52)return Math.log2(Number(x));return (s-52)+Math.log2(Number(x>>BigInt(s-52)))};
+function pathOf(n,full){const pts=[lg2(n)];let x=n,s=0,peak=n;while(full?x!==1n:x>=n){x=(x&1n)?3n*x+1n:x>>1n;s++;if(x>peak)peak=x;pts.push(lg2(x));if(s>200000)break}return{pts,s,peak}}
+let cur=null;
+function drawPath(n,stopping){cur={n,stopping,...pathOf(n,!stopping)};
+  $('cNum').textContent=rel(n);
+  $('cLab').textContent=stopping?'En inatçı sayının yolu':'Denediğin sayının yolu';
+  $('cInfo').textContent=stopping?`${cur.s.toLocaleString('tr-TR')} adımda kendisinin altına indi`:`${cur.s.toLocaleString('tr-TR')} adımda 1'e ulaştı`;
+  draw()}
+const svg=$('chart');
+function draw(){if(!cur)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const ml=W<520?36:48,mr=16,mt=16,mb=30,p=cur.pts,n=p.length;
+  const lo=Math.floor(Math.min(...p)),hi=Math.ceil(Math.max(...p))+0.5;
+  const X=i=>ml+(W-ml-mr)*i/Math.max(1,n-1),Y=v=>mt+(H-mt-mb)*(1-(v-lo)/(hi-lo||1));
+  const step=Math.max(1,Math.ceil(n/1500));let d='';
+  for(let i=0;i<n;i+=step)d+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[i]).toFixed(1);
+  d+='L'+X(n-1).toFixed(1)+' '+Y(p[n-1]).toFixed(1);
+  let g='';const tk=Math.max(1,Math.ceil((hi-lo)/(W<520?4:7)));
+  for(let v=lo;v<=hi;v+=tk)g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">2^${v}</text>`;
+  g+=`<text x="${W-mr}" y="${H-8}" text-anchor="end">${(n-1).toLocaleString('tr-TR')} adım</text><text x="${ml}" y="${H-8}">0</text>`;
+  const y0=Y(p[0]);
+  svg.innerHTML=g+`<line x1="${ml}" x2="${W-mr}" y1="${y0}" y2="${y0}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 4"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(n-1)}" cy="${Y(p[n-1])}" r="5" fill="var(--acc)"/>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+$('startBtn').addEventListener('click',()=>running?stop():start());
+$('resetBtn').addEventListener('click',()=>{if(running)stop();const keep=S.mail;S={front:'0',tested:'0',rec:0,recN:'',finds:[],mail:keep};front=0n;tested=0n;save();$('alarm').classList.remove('show');drawPath(START+27n,true);paint()});
+$('mail').value=S.mail||'';
+$('mail').addEventListener('input',e=>{S.mail=e.target.value.trim();save()});
+$('tryBtn').addEventListener('click',()=>{const v=$('tryIn').value.replace(/[\s.,]/g,'');
+  if(!/^[0-9]+$/.test(v)||BigInt(v)<1n){$('tryRes').textContent='Lütfen pozitif bir tam sayı gir.';return}
+  const n=BigInt(v);drawPath(n,false);
+  $('tryRes').textContent=`${fmt(n)}: ${cur.s.toLocaleString('tr-TR')} adımda 1'e ulaştı. En yüksek değer: ${fmt(cur.peak)}.`;
+  $('chart').scrollIntoView({behavior:'smooth',block:'center'})});
+$('tryIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('tryBtn').click()});
+
+if(S.recN)drawPath(BigInt(S.recN),true);else drawPath(START+27n,true);
+paint();
+}
+</script>
+</body>
+</html>
