@@ -1,0 +1,6 @@
+# Kişisel ayarlar (şifre içerir) ve çalışma durumu
+ayarlar.json
+collatz_durum.json
+collatz_durum.tmp
+collatz_bulgular.txt
+__pycache__/
